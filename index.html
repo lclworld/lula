@@ -126,11 +126,19 @@ const SECS = {
 };
 
 // ------------------------------------------------------------ talking to the script
+// Parts of the record this device already holds. The server skips a part that has not changed. Cleared when LULA locks.
+let KEEP = {};
+function fill(r, had) {
+  if (!r || !r.sum) return r; const now = {};
+  r.same.forEach(k => { r.data[k] = JSON.parse(had[k].s); now[k] = had[k]; });
+  Object.keys(r.sum).forEach(k => { if (!now[k]) now[k] = { h: r.sum[k], s: JSON.stringify(r.data[k]) }; });
+  KEEP = now; return r;
+}
 async function send(body) {
-  const b = Object.assign({ device: S.device, session: S.session }, body);
-  if (LOCAL) return LOCAL(b);
+  const had = KEEP, b = Object.assign({ device: S.device, session: S.session, have: Object.fromEntries(Object.keys(had).map(k => [k, had[k].h])) }, body);
+  if (LOCAL) return fill(await LOCAL(b), had);
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 90000);
-  try { const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: ctl.signal }); return JSON.parse(await r.text()); }
+  try { const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: ctl.signal }); return fill(JSON.parse(await r.text()), had); }
   catch (e) { const x = new Error('offline'); x.offline = true; throw x; } finally { clearTimeout(tm); }
 }
 // One press, one request: a second press while the first is still going does nothing.
@@ -222,7 +230,7 @@ const libs = {}; const lib = u => libs[u] || (libs[u] = new Promise((ok, no) => 
 
 // ------------------------------------------------------------ signing in
 function gate(html) { document.body.style.background = '#FF914D'; $('root').innerHTML = `<div class="gate"><div class="card"><div class="logo" style="padding:0;font-size:46px">LULA</div>${html}</div></div>`; }
-function lock(msg) { S.session = ''; S.d = null; S.code = ''; S.msg = msg || ''; S.f = null; S.w = {}; S.fill = {}; S.sub = {}; S.sec = 'home'; closeBox(); const a = $('ask'); if (a.open) a.close(); $('print').innerHTML = ''; draw(); }
+function lock(msg) { KEEP = {}; S.session = ''; S.d = null; S.code = ''; S.msg = msg || ''; S.f = null; S.w = {}; S.fill = {}; S.sub = {}; S.sec = 'home'; closeBox(); const a = $('ask'); if (a.open) a.close(); $('print').innerHTML = ''; draw(); }
 function gateScreen() {
   if (!S.device) return gate(S.setUp ? `<h2>First time setup</h2><p class="s">Use the setup key from the script. This makes you the Manager.</p>${field(['key', 'Setup key'], {})}${field(['nm', 'Your name'], {})}${field(['cd', 'Choose a 4 digit code', 'password'], {})}${field(['lb', 'Name this device', 'text', { ph: 'My iPad' }], {})}${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}${btn('Set up LULA', 'setUp', 'go wide')}` : `<h2>Ask to use this device</h2><p class="s">The Manager approves each device once.</p>${field(['lb', 'Name this device', 'text', { ph: 'Lab iPad 1' }], {})}${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}${btn('Send to the Manager', 'askDevice', 'go wide')}`);
   if (S.waitDevice) return gate(`<h2>Waiting for approval</h2><p class="s">${esc(S.msg || 'The Manager needs to approve this device.')}</p>${btn('Check again', 'recheck', 'go wide')}`);
