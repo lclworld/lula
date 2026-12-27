@@ -65,8 +65,8 @@ dialog form,dialog .in{padding:24px;display:flex;flex-direction:column;gap:16px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 22px;border-radius:16px;font-weight:700;z-index:99;max-width:calc(100vw - 32px)}
 .note{background:var(--ink);color:#fff;padding:9px 28px;font-weight:600;font-size:15px}
 .gate{min-height:100vh;display:grid;place-items:center;background:#FF914D;padding:20px}.gate .card{width:min(400px,100%);border-radius:26px;padding:30px;text-align:center;gap:18px}
-.dots{display:flex;gap:14px;justify-content:center}.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}.dots i.on{background:var(--ink)}
-.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{min-height:64px;border-radius:18px;background:#FFE0C7;font-size:24px;font-weight:700;text-align:center}.keys .t{font-size:15px}
+.codes{display:flex;gap:12px;justify-content:center}.codes i{width:52px;height:60px;border-radius:14px;border:2px solid #C98A62;display:flex;align-items:center;justify-content:center;font:800 32px/1 Urbanist,system-ui,sans-serif}.codes i.on{border-color:#17130F}.codes i.on:empty::after{content:"";width:16px;height:16px;border-radius:50%;background:#17130F}.codes i.see{background:#FFE0C7}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{min-height:64px;border-radius:18px;background:#FFE0C7;font-size:24px;font-weight:700;text-align:center}.keys .t{font-size:15px}.keys button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.keys button:active{background:#FF914D}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}.day{background:#fff;border-radius:14px;padding:12px;min-height:104px;font-size:14px}.day.on{background:var(--soft);outline:3px solid var(--deep)}.day .ev{display:block;width:100%;text-align:left;border-radius:8px;padding:5px 8px;margin-top:5px;color:var(--ink);overflow-wrap:anywhere}.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;font-weight:600}.key i{display:inline-block;width:14px;height:14px;border-radius:5px;margin-right:6px;vertical-align:-2px}.dot{flex:none;width:14px;height:14px;border-radius:5px}.dots{display:none}
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.col{background:var(--soft);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}.mini{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .wl{border-top:1px solid var(--soft);padding:14px 0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr);gap:14px}.wl .row input,.wl .row select{width:auto;flex:1 1 120px}
@@ -250,13 +250,18 @@ const libs = {}; const lib = u => libs[u] || (libs[u] = new Promise((ok, no) => 
 
 // ------------------------------------------------------------ signing in
 function gate(html) { document.body.style.background = '#FF914D'; $('root').innerHTML = `<div class="gate"><div class="card"><div class="logo" style="padding:0;font-size:46px">LULA</div>${html}</div></div>`; }
-function lock(msg) { KEEP = {}; S.session = ''; S.d = null; S.code = ''; S.msg = msg || ''; S.f = null; S.w = {}; S.fill = {}; S.bulk = {}; S.step = null; S.sub = {}; S.sec = 'home'; closeBox(); const a = $('ask'); if (a.open) a.close(); $('print').innerHTML = ''; draw(); }
+function lock(msg) { KEEP = {}; clearTimeout(S.codeT); S.peek = -1; S.session = ''; S.d = null; S.code = ''; S.msg = msg || ''; S.f = null; S.w = {}; S.fill = {}; S.bulk = {}; S.step = null; S.sub = {}; S.sec = 'home'; closeBox(); const a = $('ask'); if (a.open) a.close(); $('print').innerHTML = ''; draw(); }
+const codeRow = () => [0, 1, 2, 3].map(i => `<i class="${S.code.length > i ? 'on' : ''} ${S.peek === i ? 'see' : ''}">${S.peek === i ? esc(S.code[i]) : ''}</i>`).join('');
+function showCode() { const e = $('codes'); if (!e) return draw(); e.innerHTML = codeRow(); e.setAttribute('aria-label', S.code.length + ' of 4 entered'); }
 function gateScreen() {
   if (!S.device) return gate(S.setUp ? `<h2>First time setup</h2><p class="s">Use the setup key from the script. This makes you the Manager.</p>${field(['key', 'Setup key'], {})}${field(['nm', 'Your name'], {})}${field(['cd', 'Choose a 4 digit code', 'password'], {})}${field(['lb', 'Name this device', 'text', { ph: 'My iPad' }], {})}${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}${btn('Set up LULA', 'setUp', 'go wide')}` : `<h2>Ask to use this device</h2><p class="s">The Manager approves each device once.</p>${field(['lb', 'Name this device', 'text', { ph: 'Lab iPad 1' }], {})}${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}${btn('Send to the Manager', 'askDevice', 'go wide')}`);
   if (S.waitDevice) return gate(`<h2>Waiting for approval</h2><p class="s">${esc(S.msg || 'The Manager needs to approve this device.')}</p>${btn('Check again', 'recheck', 'go wide')}`);
-  gate(`<h2>Enter your code</h2><div class="dots" aria-label="${S.code.length} of 4 entered">${[0, 1, 2, 3].map(i => `<i class="${S.code.length > i ? 'on' : ''}"></i>`).join('')}</div>${S.msg ? `<div class="err" role="alert">${esc(S.msg)}</div>` : ''}${window.LULA_HINT ? `<p class="s">${window.LULA_HINT}</p>` : ''}<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<button type="button" data-do="key" data-k="${k}">${k}</button>`).join('')}<button type="button" class="t" data-do="key" data-k="x">Clear</button><button type="button" data-do="key" data-k="0">0</button><button type="button" class="t" data-do="key" data-k="b">Back</button></div>`);
+  gate(`<h2>Enter your code</h2><div class="codes" id="codes" role="img" aria-label="${S.code.length} of 4 entered">${codeRow()}</div>${S.msg ? `<div class="err" role="alert">${esc(S.msg)}</div>` : ''}${window.LULA_HINT ? `<p class="s">${window.LULA_HINT}</p>` : ''}<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<button type="button" data-do="key" data-k="${k}">${k}</button>`).join('')}<button type="button" class="t" data-do="key" data-k="x">Clear</button><button type="button" data-do="key" data-k="0">0</button><button type="button" class="t" data-do="key" data-k="b">Back</button></div>`);
 }
 async function signIn() {
+  if (S.checking) return; clearTimeout(S.codeT); S.peek = -1; S.checking = true; try { await signInNow(); } finally { S.checking = false; }
+}
+async function signInNow() {
   const c = S.code; S.code = ''; S.msg = ''; toast('One moment…', 60000); let r;
   try { r = await send({ action: 'signIn', code: c }); } catch (e) { toast(''); S.msg = 'No internet. LULA needs it to check your code.'; return draw(); } toast('');
   if (!r.ok) { if (r.needDevice) { if (!r.waiting && /not approved/.test(r.message)) { S.device = ''; store.set('lula_device', null); } S.waitDevice = !!r.waiting || /blocked/.test(r.message); } S.msg = r.message; return draw(); }
@@ -281,7 +286,7 @@ const mine = t => (t.assignedTo || '').toLowerCase().split(/,\s*/).includes(S.d.
 const VIEW = {}, DO = {};
 document.addEventListener('click', e => { S.idle = Date.now(); const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; const f = DO[b.dataset.do]; if (f) Promise.resolve(f(b.dataset, b)).catch(er => { S.busy = false; toast(''); console.error(er); tell('Sorry', er.message || 'Something went wrong.'); }); });
 ['keydown', 'pointerdown', 'input'].forEach(n => document.addEventListener(n, () => S.idle = Date.now(), { passive: true }));
-document.addEventListener('keydown', e => { if (S.d || !S.device || S.waitDevice) return; if (/^\d$/.test(e.key)) DO.key({ k: e.key }); else if (e.key === 'Backspace') DO.key({ k: 'b' }); });
+document.addEventListener('keydown', e => { if (S.d || !S.device || S.waitDevice || e.repeat) return; if (/^\d$/.test(e.key)) DO.key({ k: e.key }); else if (e.key === 'Backspace') DO.key({ k: 'b' }); });
 document.addEventListener('input', e => { const s = e.target.dataset && e.target.dataset.live; if (s && LIVE[s]) LIVE[s](e.target); });
 document.addEventListener('change', e => { const s = e.target.dataset && e.target.dataset.chg; if (s && LIVE[s]) LIVE[s](e.target); });
 const LIVE = { chip: el => DO[el.dataset.a]({ k: el.dataset.a === 'kind' ? el.value : el.dataset.k, v: el.value }) };
@@ -289,7 +294,12 @@ document.addEventListener('input', e => { if (S.sec === 'studio' && S.f && !(e.t
 Object.assign(DO, {
   menu() { box(`<h2>LULA</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${Object.keys(SECS).filter(k => !/studio|reports/.test(k) || isM()).map(k => `<button type="button" class="nav" style="background:${SECS[k][2]};justify-content:flex-start;padding:8px 10px" data-do="menuGo" data-k="${k}"><span class="ic" style="background:${SECS[k][3]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SECS[k][5]}"/></svg></span><span>${SECS[k][0]}</span></button>`).join('')}</div>`); },
   menuGo({ k }) { closeBox(); DO.go({ k }); },
-  key({ k }) { if (k === 'x') S.code = ''; else if (k === 'b') S.code = S.code.slice(0, -1); else if (S.code.length < 4) S.code += k; if (S.code.length === 4) { draw(); return signIn(); } draw(); },
+  // The number just typed shows for a moment, then turns into a dot. The fourth one waits too, so Back can still fix it.
+  key({ k }) {
+    if (S.checking) return; clearTimeout(S.codeT); S.peek = -1;
+    if (k === 'x') S.code = ''; else if (k === 'b') S.code = S.code.slice(0, -1); else if (S.code.length < 4) { S.peek = S.code.length; S.code += k; }
+    showCode(); S.codeT = setTimeout(() => { S.peek = -1; if (S.d) return; showCode(); if (S.code.length === 4) return signIn(); }, S.code.length === 4 ? 700 : 900);
+  },
   async setUp() { const r = await once({ action: 'setUp', key: $('f_key').value, name: $('f_nm').value, code: $('f_cd').value, label: $('f_lb').value }); if (!r) return; if (!r.ok) { S.msg = r.message; return draw(); } S.device = r.device; store.set('lula_device', r.device); S.msg = ''; draw(); },
   async askDevice() { const r = await once({ action: 'askForDevice', label: $('f_lb').value }); if (!r) return; if (r.setUp) S.setUp = true; else if (!r.ok) S.msg = r.message; else { S.device = r.device; store.set('lula_device', r.device); S.waitDevice = true; S.msg = ''; } draw(); },
   recheck() { S.waitDevice = false; S.msg = ''; draw(); }, switchUser() { lock(''); }, closeBox,
