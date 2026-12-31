@@ -487,7 +487,7 @@ function acc(id,title,hint,body){const o=openSec.has(id);return '<section class=
 function formHTML(){
   const c=S.cols;let h='';
   h+='<div class="sticky"><div class="qn"><span id="qnum">'+esc(numLabel())+'</span></div>'+
-     '<button class="btn ghost sm" data-act="new">New</button><button class="btn ghost sm" data-act="save">Save</button><button class="btn sm" data-act="pdf" id="pdfbtn">Download PDF</button></div>';
+     '<button class="btn ghost sm" data-act="new">New</button><button class="btn ghost sm" data-act="save">Save</button><button class="btn sm" data-act="pdf" id="pdfbtn">Download PDF</button>'+qSteps()+'</div>';
   h+='<div class="sec"><h3>Type of quote</h3><div class="seg" role="group">'+['sample','production','both','services'].map(m=>'<button data-act="mode:'+m+'" aria-pressed="'+(S.mode===m)+'">'+(m==='both'?'Sample and production':m[0].toUpperCase()+m.slice(1))+'</button>').join('')+'</div>';
   if(S.mode==='sample'||S.mode==='both')h+='<div style="margin-top:18px" class="seg small" role="group"><button data-act="sub:private" aria-pressed="'+(S.sub==='private')+'">Private label</button><button data-act="sub:custom" aria-pressed="'+(S.sub==='custom')+'">Custom</button></div>';
   if(S.mode==='services')h+='<label class="f" style="margin-top:18px">Service<select data-k="service">'+SERVICES.map(s=>'<option'+(S.service===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>';
@@ -537,7 +537,7 @@ async function saveQuote(quiet){
       const max=snap.empty?BASE:(snap.docs[0].data().seq||BASE);
       S.seq=Math.max(max,BASE)+1;S.id='q'+S.seq;
     }
-    await db.doc('quotes/'+S.id).set(payload());
+    await db.doc('quotes/'+S.id).set(payload());savedQ=JSON.stringify(S);
     if(!quiet)toast('Saved as '+numLabel());
     const q=$('#qnum');if(q)q.textContent=numLabel();
     return true;
@@ -581,7 +581,7 @@ function loadQuote(id,dup){
   const m=Object.assign(base,s);m.cols=Object.assign(base.cols,s.cols||{});m.foot=Object.assign(base.foot,s.foot||{});m.pay=Object.assign(base.pay,s.pay||{});
   m.nt=Object.assign({},base.nt);NDEF.forEach(n=>{if(s.nt&&s.nt[n.id])m.nt[n.id]=Object.assign({},base.nt[n.id],s.nt[n.id])});
   if(dup){NDEF.forEach(n=>{m.nt[n.id].x=String(m.nt[n.id].x||'').replace(/15 to 20 working days/g,'2 to 4 weeks')});m.id=null;m.seq=null;m.status='Open';m.date=today()}
-  S=m;tab='quote';view='edit';syncTabs();render();
+  S=m;tab='quote';view='edit';syncTabs();render();savedQ=JSON.stringify(S);
 }
 
 /* ---------- Price book ---------- */
@@ -684,6 +684,7 @@ document.addEventListener('click',async e=>{
     const o={};NDEF.forEach(n=>{if(S.nt[n.id].x!==n.x)o[n.id]=S.nt[n.id].x});settings.nt=Object.assign({},settings.nt||{},o);
     try{await db.doc('settings/main').set(settings);toast('Wording saved as the default')}catch(err){toast('Could not save wording')}return}
   if(a==='open'){loadQuote(x,false);return}
+  if(a==='qstep'){if(quoteChanged()&&!confirm('This quote has changes you have not saved.'))return;loadQuote(x,false);scrollTo(0,0);return}
   if(a==='dup'){loadQuote(x,true);return}
   if(a==='bookadd'){const c=Object.keys(book.cats||{})[0]||'';book.items.unshift({n:'New product',c,p:null});bookQ='';renderBook();saveBook();renderPlist();return}
   if(a==='bookdel'){book.items.splice(+x,1);renderBook();saveBook();renderPlist();return}
@@ -718,6 +719,14 @@ async function bringDraft(){
   }catch(e){}
   draftOn=true;
 }
+/* Previous and Next follow the quote log, newest first */
+function qSteps(){
+  const i=S.seq?logRows.findIndex(r=>r.seq===S.seq):-1;if(i<0||logRows.length<2)return '';
+  const b=(t,r)=>'<button class="btn ghost sm" data-act="qstep:'+(r?r.id:'')+'"'+(r?'':' disabled')+'>'+t+'</button>';
+  return b('Previous',logRows[i-1])+b('Next',logRows[i+1]);
+}
+let savedQ='';
+function quoteChanged(){return !!savedQ&&savedQ!==JSON.stringify(S)}
 /* ---------- Boot ---------- */
 render();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(tab==='quote')refresh()});

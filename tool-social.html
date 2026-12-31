@@ -928,6 +928,8 @@ async function changeStatus(p, to) {
 // ============================================================
 // DETAIL SHEET
 // ============================================================
+let postList = [];
+function postSteps(id) { const i = postList.indexOf(id); if (i < 0 || postList.length < 2) return ''; const b = (t, x) => '<button class="btn ghost" data-step="' + (x || '') + '"' + (x ? '' : ' disabled') + '>' + t + '</button>'; return '<div class="sheet-actions" style="margin-bottom:8px">' + b('Previous', postList[i - 1]) + b('Next', postList[i + 1]) + '</div>'; }
 function openPost(id) {
   const p = posts.find(x => x.id === id); if (!p) return;
   const s = p.status.toLowerCase();
@@ -953,7 +955,7 @@ function openPost(id) {
       <div class="caption-box">${p.caption ? esc(p.caption) : '<span style="color:var(--brown)">No caption yet.</span>'}</div>
       ${p.objective ? `<div class="caption-head"><span class="k"><i class="ti ti-target-arrow"></i> Objective</span></div><div class="caption-box" style="background:#FFF8D6;border:1.5px solid #FFDE59">${esc(p.objective)}</div>` : ""}
       ${p.notes ? `<div class="caption-head"><span class="k">Notes</span></div><div class="caption-box" style="background:var(--white);border:1.5px solid var(--border)">${esc(p.notes)}</div>` : ""}
-      <div class="sheet-actions">
+      ${postSteps(id)}<div class="sheet-actions">
         ${nxt ? `<button class="btn ${nxt === "Ready" ? "pink" : "teal"} wide" data-next><i class="ti ${STATUS_ICON[nxt]}"></i> ${nextLabel}</button>` : ""}
         <button class="btn" data-edit><i class="ti ti-edit"></i> Edit</button>
         <button class="btn" data-dup><i class="ti ti-copy-plus"></i> Duplicate</button>
@@ -967,6 +969,7 @@ function openPost(id) {
     if (e.target.closest("[data-copy]")) {
       try { await navigator.clipboard.writeText(p.caption); toast("Caption copied"); } catch (err) { toast("Couldn't copy on this device"); }
     }
+    const st = e.target.closest('[data-step]'); if (st) { if (st.dataset.step) { openPost(st.dataset.step); $('sheet').scrollTop = 0; } return; }
     if (e.target.closest("[data-next]")) changeStatus(p, nxt);
     if (e.target.closest("[data-edit]")) { closeSheet(); startEdit(p); }
     if (e.target.closest("[data-dup]")) {
@@ -984,7 +987,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("#sheet") || e.target.closest("[data-act]")) return;
   const dd = e.target.closest("[data-dump]"); if (dd) return openDump(dd.dataset.dump);
   const aa = e.target.closest("[data-audio]"); if (aa) return openAudio(aa.dataset.audio);
-  const o = e.target.closest("[data-open]"); if (o) openPost(o.dataset.open);
+  const o = e.target.closest("[data-open]"); if (o) { postList = [...new Set([...o.parentElement.querySelectorAll("[data-open]")].map(x => x.dataset.open))]; openPost(o.dataset.open); }
 });
 
 
